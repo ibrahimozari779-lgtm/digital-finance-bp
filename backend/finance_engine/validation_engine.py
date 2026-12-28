@@ -57,9 +57,8 @@ def build_calculation_audit(statements: dict[str, Any]) -> dict[str, Any]:
 
     tot_a = _v(bs, 'Total assets')
     tot_le = _v(bs, 'Total liabilities & equity')
-    bal_diff = _v(bs, 'Balance check difference') or 0.0
     if tot_a is not None and tot_le is not None:
-        add('Balance sheet equation', tot_a - tot_le, bal_diff)
+        add('Balance sheet equation', tot_a - tot_le, 0.0)
 
     fin_d = _v(k, 'financial_debt')
     cash = _v(k, 'cash')

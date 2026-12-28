@@ -77,10 +77,17 @@ def parse_number(value: Any) -> float | None:
     # Case 3: Multiple dots present
     elif s.count('.') > 1:
         parts = s.split('.')
-        if len(parts[-1]) in (1, 2, 3, 4):
+        # Turkish/European thousands grouping: e.g. 1.450.000 or 12.345.678 (all trailing groups len == 3)
+        if all(len(p) == 3 for p in parts[1:]) and 1 <= len(parts[0]) <= 3:
+            s = ''.join(parts)
+        elif len(parts[-1]) in (1, 2):
             s = ''.join(parts[:-1]) + '.' + parts[-1]
         else:
             s = ''.join(parts)
+    # Case 4: Single dot with exactly 3 trailing digits and <=3 leading digits (e.g. "100.000")
+    # Leave untouched when ambiguous unless explicitly Turkish-formatted; note parse_number callers with
+    # numeric columns already bypass string parsing.
+
 
     try:
         x = float(s)

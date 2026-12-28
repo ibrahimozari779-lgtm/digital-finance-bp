@@ -39,7 +39,7 @@ from finance_engine.headerless_table_detector import infer_headerless_financial_
 from finance_engine.multi_source_intelligence import build_multi_source_intelligence
 from finance_engine.multi_source_ingestion import _read_one
 from finance_engine.data_classifier import classify_dataframe
-from finance_engine.numeric_utils import to_numeric_series
+from finance_engine.numeric_utils import to_numeric_series, parse_number
 from finance_engine.erp_standardizer import inspect_file_structure, detect_erp_signature, CANONICAL_SCHEMAS
 
 APP_VERSION = "3.13.0"
@@ -85,13 +85,41 @@ ACCOUNT_BUCKETS = [
 ]
 
 FIELD_ALIASES = {
-    "account_code": ["hesap kodu", "hesap no", "hesap numarasi", "hesap numarası", "hesap kod", "account code", "account no", "account number"],
-    "account_name": ["hesap adi", "hesap adı", "hesap aciklamasi", "hesap açıklaması", "hesap adi aciklama", "account name", "description", "aciklama", "açıklama"],
-    "debit_turnover": ["borc", "borç", "debit", "borc hareket", "borç hareket", "borc toplami", "borç toplamı", "debit turnover"],
-    "credit_turnover": ["alacak", "credit", "alacak hareket", "alacak toplami", "alacak toplamı", "credit turnover"],
-    "debit_balance": ["borc bakiye", "borç bakiye", "borc bakiyesi", "borç bakiyesi", "donem borc bakiye", "dönem borç bakiye", "debit balance", "debit closing balance"],
-    "credit_balance": ["alacak bakiye", "alacak bakiyesi", "donem alacak bakiye", "dönem alacak bakiye", "credit balance", "credit closing balance"],
-    "balance": ["net bakiye", "ending balance", "closing balance", "donem sonu bakiye", "dönem sonu bakiye", "bakiye", "balance"],
+    "account_code": [
+        "hesap kodu", "hesap no", "hesap numarasi", "hesap numarası", "hesap kod",
+        "kodu", "h kodu", "muhasebe kodu", "account code", "account no", "account number",
+        "g l account", "gl account", "gl code",
+    ],
+    "account_name": [
+        "hesap adi", "hesap adı", "hesap ismi", "adi", "adı", "hesap aciklamasi", "hesap açıklaması",
+        "hesap adi aciklama", "account name", "account long text", "description", "aciklama", "açıklama",
+    ],
+    "debit_turnover": [
+        "borc", "borç", "debit", "borc hareket", "borç hareket",
+        "borc toplami", "borç toplamı", "borc toplam", "borç toplam", "borc tutari", "borç tutarı",
+        "debit turnover",
+    ],
+    "credit_turnover": [
+        "alacak", "credit", "alacak hareket",
+        "alacak toplami", "alacak toplamı", "alacak toplam", "alacak tutari", "alacak tutarı",
+        "credit turnover",
+    ],
+    "debit_balance": [
+        "borc bakiye", "borç bakiye", "borc bakiyesi", "borç bakiyesi",
+        "borc kalan", "borç kalan", "b bakiye", "borc bak", "borç bak",
+        "bakiye borc", "bakiye borç", "donem sonu borc", "dönem sonu borç",
+        "donem borc bakiye", "dönem borç bakiye", "debit balance", "debit closing balance",
+    ],
+    "credit_balance": [
+        "alacak bakiye", "alacak bakiyesi",
+        "alacak kalan", "a bakiye", "alacak bak",
+        "bakiye alacak", "donem sonu alacak", "dönem sonu alacak",
+        "donem alacak bakiye", "dönem alacak bakiye", "credit balance", "credit closing balance",
+    ],
+    "balance": [
+        "net bakiye", "ending balance", "closing balance", "donem sonu bakiye",
+        "dönem sonu bakiye", "bakiye", "genel bakiye", "balance",
+    ],
 }
 TOTAL_LABELS = {"toplam", "genel toplam", "grand total", "total", "ara toplam", "subtotal", "toplamlar", "bakiye toplam", "borc toplam", "alacak toplam"}
 
@@ -123,8 +151,27 @@ def account_digits(code: Any) -> str:
     if code is None:
         return ""
     s = str(code).strip()
-    if re.fullmatch(r"\d+(?:\.\d+)*", s):
+    if re.fullmatch(r"\d+(?:[.\-/ ]\d+)*", s):
         return re.sub(r"\D", "", s)
+    return ""
+
+
+def normalize_hierarchy_code(code: Any) -> str:
+    """Preserve TDHP account hierarchy while standardizing separators (e.g. '100-01' -> '100.01').
+
+    Also strips Excel float '.0' suffixes from integer codes ('100.0' -> '100') so parent/child
+    matching against '100.01' works reliably on .xlsx uploads.
+    """
+    if code is None or (isinstance(code, float) and pd.isna(code)):
+        return ""
+    if isinstance(code, float) and code.is_integer():
+        return str(int(code))
+    s = str(code).strip()
+    if re.fullmatch(r"\d+\.0", s):
+        return s.split(".", 1)[0]
+    if re.fullmatch(r"\d+(?:[.\-/ ]\d+)*", s):
+        parts = [p for p in re.split(r"[.\-/ ]+", s) if p]
+        return ".".join(parts)
     return ""
 
 
@@ -133,23 +180,15 @@ def to_number_scalar(value: Any) -> float | None:
         return None
     if isinstance(value, (int, float)):
         return float(value)
-    s = str(value).strip().replace("₺", "").replace("TL", "").replace("TRY", "").replace("€", "")
-    s = re.sub(r"\s", "", s)
-    neg = s.startswith("(") and s.endswith(")")
-    s = s.replace("(", "").replace(")", "")
-    if "," in s and "." in s:
-        s = s.replace(".", "").replace(",", ".")
-    elif "," in s:
-        # Turkish decimal unless comma is clearly a thousands separator.
-        if s.count(",") == 1 and len(s.split(",")[-1]) <= 2:
-            s = s.replace(",", ".")
-        else:
-            s = s.replace(",", "")
-    try:
-        x = float(s)
-    except Exception:
-        return None
-    return -x if neg else x
+    s = str(value).strip()
+    # Handle Turkish B/A (Borç/Alacak) indicator suffix when present cleanly (e.g. "125.000,00 B")
+    m_ba = re.fullmatch(r"(.+?)\s+([BAba])", s)
+    if m_ba:
+        num = parse_number(m_ba.group(1))
+        if num is None:
+            return None
+        return -abs(num) if m_ba.group(2).upper() == "A" else abs(num)
+    return parse_number(s)
 
 
 def to_number(series: pd.Series) -> pd.Series:
@@ -215,7 +254,7 @@ def detect_column_by_alias(columns: list[str], field: str) -> tuple[str | None, 
     for col in columns:
         nc = normalize(col)
         if nc.startswith("unnamed"): continue
-        has_balance_word = any(x in nc for x in ("bakiye", "balance", "closing", "ending"))
+        has_balance_word = any(x in nc for x in ("bakiye", "balance", "closing", "ending", "kalan", "bak"))
         if field in {"debit_turnover", "credit_turnover"} and has_balance_word: continue
         if field in {"debit_balance", "credit_balance"} and not has_balance_word: continue
         if nc in aliases: score = 100.0
@@ -458,7 +497,9 @@ def prepare_trial_balance(df: pd.DataFrame, mapping: dict[str,dict[str,Any]]) ->
     else:
         raise HTTPException(status_code=422, detail="Mizan bakiyesi/borç-alacak alanı bulunamadı.")
     work = work[work["account_code"].map(account_digits).str.len() >= 3].copy().reset_index(drop=True)
-    work["account_code"] = work["account_code"].map(account_digits)
+    if "account_name" in work.columns:
+        work = work[~work["account_name"].map(normalize).isin(TOTAL_LABELS)].copy().reset_index(drop=True)
+    work["account_code"] = work["account_code"].map(normalize_hierarchy_code)
     work["account_group"], work["statement_bucket"] = zip(*work["account_code"].map(account_class))
     return work, source
 
@@ -473,11 +514,121 @@ def prefix_balance(tb:pd.DataFrame,prefixes:tuple[str,...])->float:
     return float(tb.loc[codes.str.startswith(prefixes),"balance"].sum())
 
 
+def deduplicate_hierarchy(tb: pd.DataFrame) -> tuple[pd.DataFrame, list[dict[str, Any]], list[dict[str, Any]]]:
+    """Remove parent/summary TDHP accounts when their child/sub-accounts are also present.
+
+    Handles dotted hierarchies ('100' + '100.01', '120' + '120.01.001') as well as
+    pure-digit prefix hierarchies ('100' + '10001') bottom-up so subtotals are never
+    double-counted. Returns (deduplicated_tb, informational_removals, mismatch_warnings).
+    """
+    if tb is None or tb.empty:
+        return tb, [], []
+    work = tb.copy().reset_index(drop=True)
+    codes = work["account_code"].astype(str).tolist()
+    if len(codes) <= 1:
+        return work, [], []
+
+    code_set = set(codes)
+
+    def _is_dotted_child(child: str, parent: str) -> bool:
+        return child.startswith(parent + ".")
+
+    def _is_digit_child(child: str, parent: str) -> bool:
+        return (
+            "." not in child
+            and "." not in parent
+            and child.isdigit()
+            and parent.isdigit()
+            and len(parent) >= 3
+            and len(child) > len(parent)
+            and child.startswith(parent)
+        )
+
+    def _direct_children(parent: str, active: set[str]) -> list[str]:
+        desc = [c for c in active if c != parent and (_is_dotted_child(c, parent) or _is_digit_child(c, parent))]
+        if not desc:
+            return []
+        # Keep only direct children (no other descendant sits between parent and child)
+        direct = []
+        for c in desc:
+            has_mid = any(
+                m != c and (_is_dotted_child(c, m) or _is_digit_child(c, m))
+                for m in desc
+            )
+            if not has_mid:
+                direct.append(c)
+        return direct
+
+    # Process potential parents bottom-up (deepest/longest codes first)
+    def _sort_key(c: str) -> tuple[int, int, str]:
+        return (c.count("."), len(account_digits(c)), c)
+
+    active_codes = set(code_set)
+    removed_info: list[dict[str, Any]] = []
+    mismatches: list[dict[str, Any]] = []
+    drop_codes: set[str] = set()
+
+    # Map code -> index (unique after exact-duplicate canonicalization)
+    code_to_idx: dict[str, int] = {str(c): i for i, c in enumerate(codes)}
+
+    for parent in sorted(list(code_set), key=_sort_key, reverse=True):
+        if parent not in active_codes:
+            continue
+        children = _direct_children(parent, active_codes)
+        if not children:
+            continue
+        p_idx = code_to_idx[parent]
+        p_bal = float(work.loc[p_idx, "balance"])
+        c_bal_sum = sum(float(work.loc[code_to_idx[c], "balance"]) for c in children)
+        p_deb = float(work.loc[p_idx, "debit_balance"]) if "debit_balance" in work.columns else 0.0
+        p_cred = float(work.loc[p_idx, "credit_balance"]) if "credit_balance" in work.columns else 0.0
+        c_deb_sum = sum(float(work.loc[code_to_idx[c], "debit_balance"]) for c in children) if "debit_balance" in work.columns else 0.0
+        c_cred_sum = sum(float(work.loc[code_to_idx[c], "credit_balance"]) for c in children) if "credit_balance" in work.columns else 0.0
+
+        tol = max(1.0, 0.001 * max(abs(p_bal), abs(c_bal_sum), abs(p_deb), abs(p_cred)))
+        bal_match = abs(c_bal_sum - p_bal) <= tol
+        gross_match = (abs(c_deb_sum - p_deb) <= tol) and (abs(c_cred_sum - p_cred) <= tol)
+
+        if bal_match and (gross_match or (abs(p_bal) > 0.01)):
+            drop_codes.add(parent)
+            active_codes.discard(parent)
+            removed_info.append({
+                "type": "hierarchy_subtotal_removed",
+                "account_code": parent,
+                "account_name": str(work.loc[p_idx, "account_name"]) if "account_name" in work.columns else "",
+                "parent_balance": round(p_bal, 2),
+                "children_sum": round(c_bal_sum, 2),
+                "kept_children": sorted(children),
+                "difference": round(p_bal - c_bal_sum, 2),
+            })
+        else:
+            # Parent and children do not reconcile (partial sub-accounts or typo).
+            # Never double-count: keep the parent summary and exclude the partial children,
+            # while surfacing a clear reconciliation warning.
+            for c in children:
+                drop_codes.add(c)
+                active_codes.discard(c)
+            mismatches.append({
+                "type": "hierarchy_mismatch",
+                "account_code": parent,
+                "account_name": str(work.loc[p_idx, "account_name"]) if "account_name" in work.columns else "",
+                "parent_balance": round(p_bal, 2),
+                "children_sum": round(c_bal_sum, 2),
+                "dropped_children": sorted(children),
+                "difference": round(p_bal - c_bal_sum, 2),
+            })
+
+    if drop_codes:
+        work = work[~work["account_code"].astype(str).isin(drop_codes)].reset_index(drop=True)
+    return work, removed_info, mismatches
+
+
 def canonicalize_transactions(tb: pd.DataFrame) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
     """Create a single canonical account-level model and flag conflicting duplicate accounts.
 
     Multiple sheets/files can present the same account. Exact duplicates are kept once;
-    conflicting values are not silently summed and are reported for review.
+    conflicting values are not silently summed and are reported for review. Parent/child
+    TDHP hierarchies are also deduplicated so subtotals are never double-counted.
     """
     work = tb.copy()
     findings = []
@@ -501,6 +652,9 @@ def canonicalize_transactions(tb: pd.DataFrame) -> tuple[pd.DataFrame, list[dict
             keep_rows.append(grp.loc[idx])
             findings.append({"type":"duplicate_conflict","account_code":str(code),"copies":len(grp),"values":unique_bal})
     canonical=pd.DataFrame(keep_rows).reset_index(drop=True)
+    canonical, hierarchy_removed, hierarchy_mismatches = deduplicate_hierarchy(canonical)
+    canonical.attrs["hierarchy_deduplication"] = hierarchy_removed
+    findings.extend(hierarchy_mismatches)
     return canonical, findings
 
 def aggregate_statements(tb:pd.DataFrame)->dict[str,Any]:
@@ -625,10 +779,10 @@ def quality_checks(source_df:pd.DataFrame,mapping:dict[str,Any],tb:pd.DataFrame,
 
     if meta.get("mode") == "standard_mizan":
         balance_diff=float(tb.debit_balance.sum()-tb.credit_balance.sum())
-        checks.append({"name":"Closing balance control","status":"passed" if abs(balance_diff)<0.01 else "warning","value":round(balance_diff,2),"display_type":"currency"})
+        checks.append({"name":"Closing balance control","status":"passed" if abs(balance_diff)<0.01 else "failed","value":round(balance_diff,2),"display_type":"currency"})
     else:
         bs_diff=float(statements["balance_sheet"]["Balance check difference"])
-        checks.append({"name":"Statement balance equation","status":"passed" if abs(bs_diff)<0.01 else "warning","value":round(bs_diff,2),"display_type":"currency"})
+        checks.append({"name":"Statement balance equation","status":"passed" if abs(bs_diff)<0.01 else "failed","value":round(bs_diff,2),"display_type":"currency"})
 
     unmapped=int((tb.statement_bucket=="UNMAPPED").sum())
     checks.append({"name":"Recognized accounts","status":"passed" if unmapped==0 else "warning","value":int(len(tb)-unmapped),"display_type":"count"})
@@ -1047,8 +1201,9 @@ def merge_workbook_statement_sheets(sheets: dict[str,pd.DataFrame]):
     # Concatenate all financial sheets. Deduplicate exact same account/source only.
     tb=pd.concat(parsed, ignore_index=True)
     tb, duplicate_findings = canonicalize_transactions(tb)
+    hierarchy_removed = tb.attrs.get("hierarchy_deduplication", [])
     all_findings.extend(duplicate_findings)
-    tb.attrs["source_controls"]={"reconciliation_findings":all_findings}
+    tb.attrs["source_controls"]={"reconciliation_findings":all_findings, "hierarchy_deduplication":hierarchy_removed}
     has_separate_statements = any(s.get("role") in ("assets", "liabilities_equity", "profit_and_loss") for s in sheet_meta if s.get("rows", 0) > 0)
     if has_separate_statements:
         workbook_mode = "multi_statement_financial_workbook"
@@ -1093,16 +1248,21 @@ def _process_workbook(content: bytes, filename: str) -> dict[str, Any]:
         if 'account_name' not in tb.columns:
             tb['account_name'] = tb['account_code'].astype(str)
 
+        tb['account_code'] = tb['account_code'].map(normalize_hierarchy_code)
+        tb = tb[tb['account_code'].map(account_digits).str.len() >= 3].copy().reset_index(drop=True)
         tb[['account_group', 'statement_bucket']] = pd.DataFrame(tb['account_code'].map(account_class).tolist(), index=tb.index)
         tb['source_sheet'] = meta_ingest.get('detected_source', 'ERP Ingestion')
         tb['source_row'] = range(1, len(tb) + 1)
+        tb, dup_findings = canonicalize_transactions(tb)
+        hierarchy_removed = tb.attrs.get('hierarchy_deduplication', [])
+        tb.attrs['source_controls'] = {'reconciliation_findings': dup_findings, 'hierarchy_deduplication': hierarchy_removed}
 
         statements = aggregate_statements(tb)
         period = infer_period(filename, {})
         statements['period_metadata'] = period
         sheet_meta = [{'sheet_name': meta_ingest.get('detected_source', 'Ingestion'), 'role': 'finance', 'erp_badge': meta_ingest.get('erp_badge', 'ERP')}]
         mapping = {'workbook_mode': 'ingestion', 'sheet_count': 1, 'sheets': sheet_meta}
-        meta = {'mode': 'ingestion', 'erp_badge': meta_ingest.get('erp_badge'), 'detected_source': meta_ingest.get('detected_source'), 'reconciliation_findings': []}
+        meta = {'mode': 'ingestion', 'erp_badge': meta_ingest.get('erp_badge'), 'detected_source': meta_ingest.get('detected_source'), 'reconciliation_findings': dup_findings, 'hierarchy_deduplication': hierarchy_removed}
         quality = quality_checks(None, mapping, tb, meta, statements)
         quality['advanced'] = build_data_quality_report(tb, statements, quality, period)
         top = (tb.assign(abs_balance=tb.balance.abs()).sort_values('abs_balance', ascending=False).head(80)

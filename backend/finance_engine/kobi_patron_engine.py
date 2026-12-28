@@ -138,39 +138,98 @@ def build_kobi_patron_analysis(
     if sec_key == "genel" and co_name:
         sec_key = normalize_sector_key(co_name)
 
-    # Core figures
-    sales = float(pl.get("Net sales") or pl.get("Gross sales") or k.get("net_sales") or 10_000_000.0)
-    cogs = float(pl.get("Cost of sales") or pl.get("COGS") or k.get("cogs") or sales * 0.70)
-    gross_profit = float(pl.get("Gross profit") or (sales - cogs))
-    op_profit = float(pl.get("Operating profit") or (sales * 0.12))
-    opex = abs(float(pl.get("Operating expenses") or pl.get("OPEX") or max(0.0, gross_profit - op_profit)))
-    fin_exp = abs(float(pl.get("Finance costs") or pl.get("Financial expenses") or k.get("financial_expense") or (sales * 0.04)))
-    net_profit = float(pl.get("Net profit") or (op_profit - fin_exp))
+    # Core figures (strictly real values from statements; NEVER fabricate missing P&L/debt)
+    sales = float(pl.get("Net sales") or pl.get("Gross sales") or k.get("net_sales") or 0.0)
+    cogs = float(pl.get("Cost of sales") or pl.get("COGS") or k.get("cogs") or 0.0)
+    gross_profit = float(pl.get("Gross profit") if pl.get("Gross profit") is not None else (sales - cogs))
+    op_profit = float(pl.get("Operating profit") or 0.0)
+    opex = abs(float(pl.get("Operating expenses") or pl.get("OPEX") or 0.0))
+    fin_exp = abs(float(pl.get("Finance costs") or pl.get("Financial expenses") or k.get("financial_expense") or 0.0))
+    net_profit = float(pl.get("Net profit") or 0.0)
     
-    total_assets = float(bs.get("Total assets") or (sales * 0.85))
-    cash = float(k.get("cash") or bs.get("Cash and cash equivalents") or (sales * 0.03))
-    ar_val = float(k.get("receivables") or bs.get("Trade receivables") or (sales * 0.20))
+    total_assets = float(bs.get("Total assets") or 0.0)
+    cash = float(k.get("cash") or bs.get("Cash and cash equivalents") or 0.0)
+    ar_val = float(k.get("receivables") or bs.get("Trade receivables") or 0.0)
     inv_val = float(k.get("inventory") or bs.get("Inventories") or 0.0)
-    ap_val = float(k.get("payables") or bs.get("Trade payables") or (cogs * 0.15))
-    st_debt = float(k.get("financial_debt") or bs.get("Short-term financial debt") or bs.get("Short term financial debt") or (sales * 0.12))
-    fixed_assets = float(bs.get("Property, plant and equipment") or bs.get("Fixed assets") or (total_assets * 0.30))
+    ap_val = float(k.get("payables") or bs.get("Trade payables") or 0.0)
+    st_debt = float(k.get("financial_debt") or bs.get("Short-term financial debt") or bs.get("Short term financial debt") or 0.0)
+    fixed_assets = float(bs.get("Property, plant and equipment") or bs.get("Fixed assets") or bs.get("Non-current assets") or 0.0)
+    equity_val = float(bs.get("Total equity incl. current result") or bs.get("Total equity") or 0.0)
+
+    has_pl_data = (sales > 0) or (cogs > 0) or (abs(op_profit) > 0.01) or (abs(net_profit) > 0.01) or (fin_exp > 0)
+    if not has_pl_data:
+        bs_only_note = (
+            "Yüklenen dosyada yalnızca bilanço hesapları (1xx–5xx) bulunmaktadır; gelir tablosu (6xx/7xx), "
+            "finansman gideri (660/780) ve banka kredisi (300/400) verisi mevcut olmadığından kârlılık, "
+            "faiz yükü ve tahsilat süresi (DSO/DIO/DPO) hesaplanmamıştır."
+        )
+        return {
+            "sector_id": sec_key,
+            "has_inventory": inv_val > 0,
+            "has_pl_data": False,
+            "note": bs_only_note,
+            "triggers": [
+                {"name": "Gelir Tablosu Hesapları (6xx/7xx)", "fired": False, "value": "Veri yok"},
+                {"name": "Finansman Gideri (660/780)", "fired": False, "value": "Veri yok" if fin_exp <= 0 else fmt_tl(fin_exp)},
+                {"name": "Finansal Borç (300/400)", "fired": st_debt > 0, "value": fmt_tl(st_debt)},
+            ],
+            "patron_alarms": [
+                {
+                    "theme": "Yalnızca Bilanço Verisi Mevcut",
+                    "comment": bs_only_note,
+                }
+            ],
+            "solutions": [
+                {"title": "Tam Dönem Mizanı Yükleyin", "desc": "Kârlılık, faiz yükü, DSO/DIO/DPO ve nakit akış projeksiyonu için 6xx–7xx hesaplarını içeren mizanı yükleyin."},
+            ],
+            "questions": [
+                {
+                    "id": "q1",
+                    "icon": "📊",
+                    "title": "Bilanço Fotoğrafı (Gelir Tablosu Eksik)",
+                    "sub": "Kasa, Alacak, Stok, Borç Özeti",
+                    "cat": "Bilanço Özeti",
+                    "l1_title": f"Hazır Likidite {fmt_tl(cash)}, Alacaklar {fmt_tl(ar_val)}, Stoklar {fmt_tl(inv_val)}",
+                    "l1_desc": (
+                        f"Bu dosyada gelir tablosu (6xx/7xx) ve finansman gideri (660/780) hesabı yer almadığından "
+                        f"dönem kârı veya faiz yükü yorumlanmamıştır. Mevcut bilanço varlıkları: "
+                        f"Kasa <b>{fmt_tl(cash)}</b>, Ticari Alacaklar <b>{fmt_tl(ar_val)}</b>, "
+                        f"Stoklar <b>{fmt_tl(inv_val)}</b>, Ticari Borçlar <b>{fmt_tl(ap_val)}</b>, "
+                        f"Özkaynaklar <b>{fmt_tl(equity_val)}</b>."
+                    ),
+                    "l2_metrics": [
+                        {"label": "Kasa & Banka (10)", "val": fmt_tl(cash), "note": "Hazır likidite"},
+                        {"label": "Ticari Alacaklar (120)", "val": fmt_tl(ar_val), "note": "Müşteri bakiyesi"},
+                        {"label": "Stoklar (15)", "val": fmt_tl(inv_val), "note": "Envanter bakiyesi"},
+                        {"label": "Finansal Borç (300/400)", "val": fmt_tl(st_debt), "note": "Kayıtlı mali borç"},
+                    ],
+                    "l3_action": "Kârlılık, faiz karşılama (ICR) ve 13 haftalık nakit projeksiyonu için gelir tablosu hesaplarını (6xx/7xx) içeren mizan yükleyin.",
+                    "l3_cash": "Veri yok",
+                    "l3_profit": "Veri yok",
+                    "l3_owner": "Mali Müşavir / Muhasebe",
+                    "l3_due": "Mizan Güncelleme",
+                    "targetStep": "flowStep_3",
+                    "targetStepName": "Risk & Sektör Analizi",
+                }
+            ],
+        }
     
-    # Working capital days
+    # Working capital days (strictly from real sales/cogs; 0 when denominator is 0)
     days_in_period = float((stmts.get("period_metadata") or {}).get("period_days") or c.get("days_in_period_assumption") or 365.0)
-    daily_sales = (sales / days_in_period) if sales > 0 else 10000.0
-    daily_cogs = (cogs / days_in_period) if cogs > 0 else 7000.0
+    daily_sales = (sales / days_in_period) if sales > 0 else 0.0
+    daily_cogs = (cogs / days_in_period) if cogs > 0 else 0.0
     
-    dso = float(c.get("days_sales_outstanding") or (ar_val / daily_sales if daily_sales > 0 else 60.0))
+    dso = float(c.get("days_sales_outstanding") or (ar_val / daily_sales if daily_sales > 0 else 0.0))
     dio = float(c.get("days_inventory_outstanding") or (inv_val / daily_cogs if daily_cogs > 0 else 0.0))
-    dpo = float(c.get("days_payables_outstanding") or (ap_val / daily_cogs if daily_cogs > 0 else 45.0))
+    dpo = float(c.get("days_payables_outstanding") or (ap_val / daily_cogs if daily_cogs > 0 else 0.0))
     ccc = dso + dio - dpo
     
-    # Key ratios
-    fin_to_ebit_pct = (fin_exp / op_profit * 100.0) if op_profit > 0 else 65.0
-    gross_margin_pct = (gross_profit / sales * 100.0) if sales > 0 else 25.0
-    net_margin_pct = (net_profit / sales * 100.0) if sales > 0 else 4.0
+    # Key ratios (zero fabricated defaults)
+    fin_to_ebit_pct = (fin_exp / op_profit * 100.0) if op_profit > 0 else 0.0
+    gross_margin_pct = (gross_profit / sales * 100.0) if sales > 0 else 0.0
+    net_margin_pct = (net_profit / sales * 100.0) if sales > 0 else 0.0
     vade_makasi = max(0.0, dso - dpo)
-    mdv_ratio_pct = (fixed_assets / total_assets * 100.0) if total_assets > 0 else 30.0
+    mdv_ratio_pct = (fixed_assets / total_assets * 100.0) if total_assets > 0 else 0.0
 
     # Financial structure flags (real data-driven, zero blind stereotypes)
     is_fin_debt_heavy = (st_debt > sales * 0.30) or (fin_to_ebit_pct > 35.0) or (total_assets > 0 and (st_debt / total_assets) > 0.35)
@@ -189,7 +248,7 @@ def build_kobi_patron_analysis(
     if sec_key == "uretim_sanayi":
         t1 = {"name": "Stok Süresi (DIO) > 80 Gün", "fired": dio > 75, "value": f"{dio:.0f} Gün"}
         t2 = {"name": "Finansman Gideri / Faaliyet Kârı > %50", "fired": fin_to_ebit_pct > 45, "value": f"%{fin_to_ebit_pct:.1f}"}
-        t3 = {"name": "SMM / Ciro > %75", "fired": (cogs / sales) > 0.72, "value": f"%{(cogs/sales*100):.1f}"}
+        t3 = {"name": "SMM / Ciro > %75", "fired": (sales > 0 and (cogs / sales) > 0.72), "value": f"%{(cogs/sales*100):.1f}" if sales > 0 else "Veri yok"}
         triggers.extend([t1, t2, t3])
         
         if t1["fired"] or t2["fired"]:
@@ -235,8 +294,8 @@ def build_kobi_patron_analysis(
     # 3. PERAKENDE & E-TİCARET / MODA
     elif sec_key == "perakende_eticaret":
         t1 = {"name": "Stok Süresi (DIO) > 100 Gün", "fired": dio > 90, "value": f"{dio:.0f} Gün"}
-        t2 = {"name": "Kredi Kartı / POS Bloke > 15 Gün", "fired": True, "value": "18 Gün"}
-        t3 = {"name": "Pazaryeri & Reklam / Ciro > %20", "fired": True, "value": "%24.5"}
+        t2 = {"name": "Kredi Kartı / POS Bloke > 15 Gün", "fired": False, "value": "POS alt defteri gerekli"}
+        t3 = {"name": "Pazaryeri & Reklam / Ciro > %20", "fired": False, "value": "Kanal kırılımı gerekli"}
         triggers.extend([t1, t2, t3])
         
         alarms.append({
@@ -256,8 +315,8 @@ def build_kobi_patron_analysis(
 
     # 4. HİZMET & B2B SAAS / YAZILIM
     elif sec_key == "hizmet_yazilim":
-        t1 = {"name": "Personel Giderleri / OpEx > %60", "fired": True, "value": "%68.4"}
-        t2 = {"name": "Genel Yönetim (770) / Ciro > %45", "fired": True, "value": "%47.2"}
+        t1 = {"name": "Personel Giderleri / OpEx > %60", "fired": False, "value": "Bordro kırılımı gerekli"}
+        t2 = {"name": "Genel Yönetim (770) / Ciro > %45", "fired": (sales > 0 and (opex / sales) > 0.45), "value": f"%{(opex/sales*100):.1f}" if sales > 0 else "Veri yok"}
         t3 = {"name": "Hizmette Tahsilat Vadesi > 15 Gün", "fired": dso > 20, "value": f"{dso:.0f} Gün"}
         triggers.extend([t1, t2, t3])
         
@@ -280,7 +339,7 @@ def build_kobi_patron_analysis(
     elif sec_key == "insaat_taahhut":
         t1 = {"name": "Maddi Duran Varlık / Aktif > %35", "fired": mdv_ratio_pct > 32, "value": f"%{mdv_ratio_pct:.1f}"}
         t2 = {"name": "Vadesi Geçmiş Hakediş Alacağı > 2M ₺", "fired": ar_val > 2_000_000, "value": f"{ar_val/1_000_000:.1f}M ₺"}
-        t3 = {"name": "Enflasyon / Proje Kârlılığı Stres Testi", "fired": True, "value": "Reel Marj Aşınması"}
+        t3 = {"name": "Enflasyon / Proje Kârlılığı Stres Testi", "fired": False, "value": "Enflasyon modülünü kontrol edin"}
         triggers.extend([t1, t2, t3])
         
         alarms.append({
@@ -301,7 +360,7 @@ def build_kobi_patron_analysis(
     # 6. SAĞLIK HİZMETLERİ & MEDİKAL TEDARİK
     elif sec_key == "saglik_medikal":
         t1 = {"name": "Kamu / SUT Alacak Vadesi > 90 Gün", "fired": dso > 75, "value": f"{dso:.0f} Gün"}
-        t2 = {"name": "Dövizli Alış / TL Satış Makas Sapması", "fired": True, "value": "Kur Riski Açık"}
+        t2 = {"name": "Dövizli Alış / TL Satış Makas Sapması", "fired": False, "value": "Döviz alt defteri gerekli"}
         t3 = {"name": "Stok Devir Süresi (DIO) > 40 Gün", "fired": dio > 35, "value": f"{dio:.0f} Gün (Miyad Riski)"}
         triggers.extend([t1, t2, t3])
         
@@ -322,9 +381,9 @@ def build_kobi_patron_analysis(
 
     # 7. ULUSLARARASI LOJİSTİK & FİLO TAŞIMACILIĞI
     elif sec_key == "lojistik_tasimacilik":
-        t1 = {"name": "Akaryakıt Gideri / Toplam Maliyet > %50", "fired": True, "value": "%52.8"}
+        t1 = {"name": "Akaryakıt Gideri / Toplam Maliyet > %50", "fired": False, "value": "Maliyet kırılımı gerekli"}
         t2 = {"name": "Navlun Tahsilat Vadesi (DSO) > 60 Gün", "fired": dso > 55, "value": f"{dso:.0f} Gün"}
-        t3 = {"name": "Finansal Borç / Toplam Varlık > %40", "fired": (st_debt / total_assets) > 0.35, "value": f"%{(st_debt/total_assets*100):.1f}"}
+        t3 = {"name": "Finansal Borç / Toplam Varlık > %40", "fired": (total_assets > 0 and (st_debt / total_assets) > 0.35), "value": f"%{(st_debt/total_assets*100):.1f}" if total_assets > 0 else "Veri yok"}
         triggers.extend([t1, t2, t3])
         
         alarms.append({
@@ -533,13 +592,13 @@ def build_kobi_patron_analysis(
         q3_l1_title = "İşinizde Stok Yok: Gider Yükünüz Personel Bordroları ve Faaliyet Giderleridir"
         q3_l1_desc = (
             f"Hizmet ve teknoloji sektöründe nakit depoda değil, <b>personel bordroları ve genel yönetim giderlerinde (770)</b> erir. "
-            f"Yıllık <b>{fmt_tl(opex)}</b> faaliyet gideri cironun <b>%{fmt_pct(opex/sales*100,1)}</b>'ini oluşturmakta, tahsilat geciktikçe bu masraflar nakit açığı doğurmaktadır."
+            f"Yıllık <b>{fmt_tl(opex)}</b> faaliyet gideri cironun <b>{fmt_pct(opex/sales*100,1) if sales > 0 else '–'}</b>'ini oluşturmakta, tahsilat geciktikçe bu masraflar nakit açığı doğurmaktadır."
         )
         q3_metrics = [
             {"label": "Faaliyet Gideri (OpEx)", "val": fmt_tl(opex), "note": "770 Genel Yönetim"},
-            {"label": "OpEx / Ciro Oranı", "val": fmt_pct(opex / sales * 100, 1), "note": "Faaliyet yükü"},
+            {"label": "OpEx / Ciro Oranı", "val": fmt_pct(opex / sales * 100, 1) if sales > 0 else "–", "note": "Faaliyet yükü"},
             {"label": "Net Satış Hasılatı", "val": fmt_tl(sales), "note": "Yıllık ciro"},
-            {"label": "Faaliyet Marjı", "val": fmt_pct(op_profit / sales * 100, 1), "note": "Operasyonel kâr"},
+            {"label": "Faaliyet Marjı", "val": fmt_pct(op_profit / sales * 100, 1) if sales > 0 else "–", "note": "Operasyonel kâr"},
         ]
         q3_action = "Mali müşavirinize talimat verip Teknopark ve bordro muafiyetlerini (stopaj ve SGK teşviki) eksiksiz uygulatarak her ay %20 nakit tasarrufu sağlayın."
         q3_target_step = "profitQualityCard"
@@ -556,7 +615,7 @@ def build_kobi_patron_analysis(
         )
         q3_metrics = [
             {"label": "Tahmini Yıllık Akaryakıt", "val": fmt_tl(cogs * 0.52), "note": "En büyük nakit çıkışı"},
-            {"label": "Finansal Borç / Varlık", "val": fmt_pct(st_debt / total_assets * 100, 1), "note": "Tır ve filo leasing borcu"},
+            {"label": "Finansal Borç / Varlık", "val": fmt_pct(st_debt / total_assets * 100, 1) if total_assets > 0 else "–", "note": "Tır ve filo leasing borcu"},
             {"label": "Navlun Vadesi (DSO)", "val": f"{dso:.0f} gün", "note": "Sanayici tahsilat süresi"},
             {"label": "Yakıt Tüketim Sapması", "val": "%3,2", "note": "Takip edilecek filo metriği"},
         ]
@@ -750,9 +809,9 @@ def build_kobi_patron_analysis(
             "l1_desc": "Ciro büyümesine karşın kârın yerinde saymasının nedeni: Artan hammadde, personel ve genel yönetim giderlerinin satış fiyatlarına geç yansıtılması ve kontrolsüz faaliyet gideri artışıdır.",
             "l2_metrics": [
                 {"label": "Brüt Kâr Marjı", "val": fmt_pct(gross_margin_pct, 1), "note": "Satış - SMM marjı"},
-                {"label": "Faaliyet Kâr Marjı (FVÖK)", "val": fmt_pct(op_profit/sales*100, 1), "note": "Operasyonel kâr marjı"},
+                {"label": "Faaliyet Kâr Marjı (FVÖK)", "val": fmt_pct(op_profit/sales*100, 1) if sales > 0 else "–", "note": "Operasyonel kâr marjı"},
                 {"label": "Net Dönem Marjı", "val": fmt_pct(net_margin_pct, 1), "note": "Nihai net kâr oranı"},
-                {"label": "Finansman / Satış", "val": fmt_pct(fin_exp/sales*100, 1), "note": "Ciro başına faiz sızıntısı"},
+                {"label": "Finansman / Satış", "val": fmt_pct(fin_exp/sales*100, 1) if sales > 0 else "–", "note": "Ciro başına faiz sızıntısı"},
             ],
             "l3_action": "Tüm ürün ve müşteri gruplarında Net Katkı Payı denetimi yapın. Enflasyon endeksli dinamik fiyatlamaya geçip kârsız kalemleri sonlandırın.",
             "l3_cash": fmt_plus_tl(sales * 0.02),

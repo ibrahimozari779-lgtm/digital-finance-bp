@@ -173,32 +173,31 @@ def build_cash_flow_engine(
     # =========================================================================
     # B) 13-Week Rolling Cash Flow Projection (13 Haftalık Dinamik Projeksiyon)
     # =========================================================================
-    # Calibration with actual monthly burn from liquidity_stress_testing_engine:
-    # monthly_burn_rate = (cogs / 12.0) if cogs > 0 else (current_liab / 6.0)
-    monthly_cogs_burn = (cogs / 12.0) if cogs > 0 else (current_liab / 6.0)
+    has_pl_activity = (net_sales > 0) or (cogs > 0) or (opex > 0) or (finance_costs > 0)
+    monthly_cogs_burn = (cogs / 12.0) if cogs > 0 else 0.0
     weekly_supplier_burn = monthly_cogs_burn / 4.33
 
-    monthly_opex_burn = (opex / 12.0) if opex > 0 else (net_sales / 12.0 * 0.15 if net_sales > 0 else current_liab / 8.0)
+    monthly_opex_burn = (opex / 12.0) if opex > 0 else (net_sales / 12.0 * 0.15 if net_sales > 0 else 0.0)
     weekly_payroll_opex = monthly_opex_burn / 4.33
 
-    monthly_finance_burn = (finance_costs / 12.0) if finance_costs > 0 else (financial_debt * 0.45 / 12.0)
+    monthly_finance_burn = (finance_costs / 12.0) if finance_costs > 0 else (financial_debt * 0.45 / 12.0 if financial_debt > 0 else 0.0)
     weekly_finance_service = monthly_finance_burn / 4.33
 
     weekly_total_burn = weekly_supplier_burn + weekly_payroll_opex + weekly_finance_service
 
-    # Inflows: derived from weekly sales velocity & DSO collection lag
-    monthly_sales = (net_sales / 12.0) if net_sales > 0 else (receivables / max(1.0, dso / 30.0))
+    # Inflows: derived strictly from real weekly sales velocity (never invent revenue from AR balance)
+    monthly_sales = (net_sales / 12.0) if net_sales > 0 else 0.0
     weekly_base_sales = monthly_sales / 4.33
 
     # If operating cash flow is known to be negative (from cash bridge),
     # calibrate weekly net operating flow to reflect this cash drain:
     weekly_ocf_adjustment = (operating_cf / 52.0) if (has_cb and operating_cf < 0) else 0.0
 
-    min_safety_buffer = max(50_000.0, weekly_total_burn * 1.5)
+    min_safety_buffer = max(50_000.0, weekly_total_burn * 1.5) if has_pl_activity else 0.0
 
     # Runway from liquidity stress test if available
     runway_weeks_from_engine = None
-    if liquidity_stress_test and "runway_days_normal" in liquidity_stress_test:
+    if liquidity_stress_test and "runway_days_normal" in liquidity_stress_test and has_pl_activity:
         runway_weeks_from_engine = round(_safe_float(liquidity_stress_test["runway_days_normal"]) / 7.0, 1)
 
     weeks_projection = []
@@ -207,9 +206,16 @@ def build_cash_flow_engine(
     lowest_cash_point = cash
     lowest_week = 1
 
-    uncollected_overdue = overdue_ar if overdue_ar > 0 else (receivables * 0.35)
+    uncollected_overdue = overdue_ar if overdue_ar > 0 else 0.0
 
-    for w in range(1, 14):
+    projection_available = bool(has_pl_activity and net_sales > 0)
+    projection_unavailable_reason = (
+        None
+        if projection_available
+        else "Gelir tablosu (satış/maliyet) veya tahsilat takvimi verisi bulunmadığından 13 haftalık nakit akış projeksiyonu üretilmedi."
+    )
+
+    for w in (range(1, 14) if projection_available else ()):
         # 1. Inflows
         collection_factor = 1.0
         if w in (1, 2):
@@ -603,6 +609,8 @@ def build_cash_flow_engine(
         "available": True,
         "tms7_statement": tms7_statement,
         "thirteen_week_projection": {
+            "available": projection_available,
+            "reason": projection_unavailable_reason,
             "weeks": weeks_projection,
             "summary": {
                 "opening_cash": round(cash, 2),
@@ -612,7 +620,7 @@ def build_cash_flow_engine(
                 "lowest_cash_point": round(lowest_cash_point, 2),
                 "lowest_week": lowest_week,
                 "first_deficit_week": deficit_weeks[0] if deficit_weeks else None,
-                "runway_weeks": runway_weeks,
+                "runway_weeks": runway_weeks if projection_available else None,
                 "min_safety_buffer": round(min_safety_buffer, 2),
             },
         },

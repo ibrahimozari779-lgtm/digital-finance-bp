@@ -7660,7 +7660,7 @@ curl -X POST "https://www.digitalfinancebp.com/api/v1/ingest/mizan" \
           </div>
           <div style="font-size:11.5px;color:#64748B;display:flex;align-items:center;gap:8px">
             <span>Deterministik Çift Taraflı Denetim:</span>
-            <span id="snapAuditStatus" style="color:#16A34A;font-weight:700;background:#DCFCE7;border:1px solid #BBF7D0;padding:2px 8px;border-radius:6px">✓ %100 Bilanço Denkliği Doğrulandı</span>
+            <span id="snapAuditStatus" style="color:#475569;font-weight:700;background:#F1F5F9;border:1px solid #CBD5E1;padding:2px 8px;border-radius:6px">Denetim bekleniyor…</span>
             <button type="button" class="secondary small hidePrint" onclick="openScoreMethodologyModal()" style="font-size:11px;padding:3px 10px;border-radius:6px;font-weight:700;cursor:pointer">📐 Skor Metodolojisi &amp; Formül</button>
           </div>
         </div>
@@ -7816,7 +7816,6 @@ curl -X POST "https://www.digitalfinancebp.com/api/v1/ingest/mizan" \
         <div id="ceoQuestionDetails"></div>
       </div>
     </div>
-  </div>
 
 
     
@@ -8037,6 +8036,7 @@ curl -X POST "https://www.digitalfinancebp.com/api/v1/ingest/mizan" \
       <div id="cashRealizationCard" style="margin-top:20px;border-top:1.5px solid #E2E8F0;padding-top:16px">
         <div class="small muted" style="font-weight:700;margin-bottom:10px">Kârın Nakde Dönüşüm Analizi (Defter Kârı → Kasa Nakdi)</div>
         <div id="cashRealization"></div>
+      </div>
     </div>
 
     
@@ -8102,6 +8102,7 @@ curl -X POST "https://www.digitalfinancebp.com/api/v1/ingest/mizan" \
       <div id="resourceAllocationMetrics" class="grid4"></div>
       <div id="resourceAllocationBar" style="margin-top:16px"></div>
       <div id="resourceAllocationNarrative" style="margin-top:14px"></div>
+    </div>
     </div>
   </div>
 </section>
@@ -8172,8 +8173,10 @@ curl -X POST "https://www.digitalfinancebp.com/api/v1/ingest/mizan" \
       <div id="hubSources" class="card" style="margin-top:14px"></div>
       <div id="hubFindings" class="card" style="margin-top:14px"></div>
       <div id="pvmIntel" class="card hidden" style="margin-top:14px"></div>
-      <div id="hubReconciliation" class="card" style="margin-top:14px">
-<div id="taxStrategyCard" class="card" style="border:1.5px solid #A7F3D0;background:linear-gradient(145deg,#FFFFFF 0%,#F0FDF4 100%);margin-bottom:0">
+      <div id="hubReconciliation" class="card" style="margin-top:14px"></div>
+    </section>
+
+    <div id="taxStrategyCard" class="card" style="border:1.5px solid #A7F3D0;background:linear-gradient(145deg,#FFFFFF 0%,#F0FDF4 100%);margin-top:16px;margin-bottom:0">
       <div class="sectionHead">
         <div>
           <h2 style="font-size:16px;color:#047857">🏛️ Vergisel Yönetim Avantajları &amp; Yasal Nakit Tasarrufu</h2>
@@ -8454,8 +8457,6 @@ curl -X POST "https://www.digitalfinancebp.com/api/v1/ingest/mizan" \
           <div id="simSummaryText" style="background:#FFFFFF;border:1.5px solid #E2E8F0;border-radius:12px;padding:12px 14px;font-size:12.5px;color:#0F172A;font-weight:500;line-height:1.6">Sürgüleri hareket ettirerek veya yukarıdaki hazır senaryolara tıklayarak şirketin kazanımlarını test edin.</div>
         </div>
       </div>
-
-
     </div>
 
     <div id="comparativeCard" class="card hidden">
@@ -9215,8 +9216,14 @@ const TR_FIN_LABELS = {
   'Net profit / loss': 'Dönem Net Kârı / (Zararı)',
   'Total equity': 'TOPLAM ÖZKAYNAKLAR',
   'Equity': 'TOPLAM ÖZKAYNAKLAR',
-  'Total liabilities and equity': 'TOPLAM PASİF (KAYNAKLAR)',
+  'Total liabilities & equity': 'TOPLAM PASİF (KAYNAKLAR)',
+  'Equity before current result': 'Dönem Sonucu Öncesi Özkaynaklar',
+  'Current period profit/loss': 'Dönem Net Kârı / (Zararı)',
+  'Total equity incl. current result': 'TOPLAM ÖZKAYNAKLAR (Dönem Sonucu Dahil)',
+  'Balance check difference': 'Bilanço Denkliği Kontrol Farkı',
   // Gelir Tablosu
+  'Revenue': 'Brüt Satış Gelirleri',
+  'Sales deductions': 'Satış İndirimleri ve İadeleri (-)',
   'Gross sales': 'Brüt Satışlar',
   'Sales discounts and returns': 'Satış İndirimleri ve İadeleri (-)',
   'Net sales': 'NET SATIŞLAR (HASILAT)',
@@ -9226,14 +9233,88 @@ const TR_FIN_LABELS = {
   'Operating expenses': 'Faaliyet Giderleri (Genel Yönetim, Pazarlama, Ar-Ge) (-)',
   'OPEX': 'Faaliyet Giderleri (-)',
   'Operating profit': 'FAALİYET KÂRI / (ZARARI) (FVÖK / EBIT)',
+  'Other operating income': 'Diğer Faaliyet Gelirleri',
+  'Other operating expense': 'Diğer Faaliyet Giderleri (-)',
+  'Other non-operating income': 'Olağandışı Gelir ve Kârlar',
+  'Other non-operating expense': 'Olağandışı Gider ve Zararlar (-)',
   'Finance costs': 'Finansman Giderleri (-)',
   'Financial expenses': 'Finansman Giderleri (-)',
   'Other income': 'Diğer Faaliyet Gelirleri',
+  'Other expense': 'Diğer Giderler (-)',
   'Other expenses': 'Diğer Faaliyet Giderleri (-)',
+  'Pre-tax profit': 'DÖNEM KÂRI / (ZARARI) (VERGİ ÖNCESİ)',
   'Profit before tax': 'DÖNEM KÂRI / (ZARARI) (VERGİ ÖNCESİ)',
+  'Tax expense': 'Dönem Vergi ve Yasal Yükümlülükleri (-)',
   'Tax expenses': 'Dönem Vergi ve Yasal Yükümlülükleri (-)',
   'Net profit': 'DÖNEM NET KÂRI / (ZARARI)'
 };
+
+const TR_CHECK_LABELS = {
+  'Rows loaded': 'Yüklenen Satır Sayısı',
+  'Workbook sheet classification': 'Çalışma Sayfası Sınıflandırması',
+  'Account code detection': 'Hesap Kodu Tespiti',
+  'Statement balance equation': 'Bilanço Denkliği (Aktif = Pasif)',
+  'Balance sheet equation': 'Bilanço Denkliği (Aktif = Pasif)',
+  'Closing balance control': 'Kapanış Bakiyesi Denkliği (Borç = Alacak)',
+  'Recognized accounts': 'Tanınan Hesap Sayısı',
+  'Unmapped accounts': 'Eşlenemeyen Hesap Sayısı',
+  '690 vs calculated PBT': '690 / Hesaplanan Vergi Öncesi Kâr Farkı',
+  '691 vs calculated tax': '691 / Hesaplanan Vergi Farkı',
+  '692 vs calculated net profit': '692 / Hesaplanan Net Kâr Farkı',
+  '690 / PBT reconciliation': '690 / Vergi Öncesi Kâr Mutabakatı',
+  '691 / tax reconciliation': '691 / Vergi Karşılığı Mutabakatı',
+  '692 / net profit reconciliation': '692 / Dönem Net Kârı Mutabakatı',
+  'Source reconciliation findings': 'Kaynak Mutabakat Bulguları',
+  'Source reconciliation difference (absolute total)': 'Toplam Mutabakat Farkı (Mutlak)',
+  'Net sales = revenue - deductions': 'Net Satış = Brüt Satış - İndirimler',
+  'Gross profit = net sales - COGS': 'Brüt Kâr = Net Satış - SMM',
+  'Operating profit = gross profit - opex': 'Faaliyet Kârı = Brüt Kâr - Faaliyet Gideri',
+  'PBT bridge': 'Vergi Öncesi Kâr Köprüsü',
+  'Net profit = PBT - tax': 'Net Kâr = Vergi Öncesi Kâr - Vergi',
+  'Net debt = debt - cash': 'Net Borç = Finansal Borç - Nakit',
+  'Period metadata unavailable': 'Dönem Bilgisi Eksik'
+};
+
+function trCheckName(k){
+  return TR_CHECK_LABELS[k] || TR_CHECK_LABELS[(k||'').trim()] || k;
+}
+
+function getAuditStatusMeta(d){
+  const bp = d?.business_partner || d || {};
+  const bs = d?.statements?.balance_sheet || bp?.statements?.balance_sheet || {};
+  const bsDiff = Number(bs['Balance check difference'] ?? 0);
+  const audit = bp?.calculation_audit || {};
+  const failedCount = Number(audit.failed_count ?? 0);
+  const isBalanced = Math.abs(bsDiff) < 0.01;
+  const isPass = isBalanced && failedCount === 0 && audit.status !== 'FAIL';
+  if(isPass){
+    return {
+      ok: true,
+      label: '✓ Bilanço Denkliği Doğrulandı',
+      shortLabel: '✓ Bilanço Denkliği',
+      mathLabel: '✓ Matematiksel Mutabakat Doğrulandı',
+      subLabel: 'Çift taraflı kontrol başarılı',
+      bg: '#DCFCE7',
+      color: '#166534',
+      border: '#BBF7D0',
+      diff: bsDiff,
+      failedCount: failedCount
+    };
+  }
+  const diffTxt = !isBalanced ? ('Fark: ' + money(bsDiff)) : (failedCount + ' kontrol başarısız');
+  return {
+    ok: false,
+    label: '⚠️ Bilanço Denkliği Başarısız (' + diffTxt + ')',
+    shortLabel: '⚠️ Bilanço Farkı: ' + money(bsDiff),
+    mathLabel: '⚠️ Mutabakat Uyarısı (' + diffTxt + ')',
+    subLabel: 'Lütfen hesap hiyerarşisini ve bakiye toplamlarını inceleyin',
+    bg: '#FEE2E2',
+    color: '#991B1B',
+    border: '#FCA5A5',
+    diff: bsDiff,
+    failedCount: failedCount
+  };
+}
 
 function trFinKey(k){
   return TR_FIN_LABELS[k] || TR_FIN_LABELS[(k||'').trim()] || k;
@@ -9429,16 +9510,16 @@ function renderCashFlowTable(cb, pl, bs, cfe, k){
   if(!cb || !cb.available){
     const wc = cb?.working_capital_proxy || {};
     const wim = cfe?.where_is_the_money || {};
-    const cashVal = Number(bs?.['Cash and cash equivalents'] || bs?.['Kasa ve Bankalar'] || wim.cash_amount || 0);
-    const recVal = Number(wc.receivables || bs?.['Accounts receivable'] || bs?.['Ticari Alacaklar'] || wim.receivables_amount || 0);
-    const invVal = Number(wc.inventory || bs?.['Inventories'] || bs?.['Stoklar'] || wim.inventory_amount || 0);
-    const payVal = Number(wc.payables || bs?.['Accounts payable'] || bs?.['Ticari Borçlar'] || wim.payables_amount || 0);
+    const cashVal = Number(bs?.['Cash and cash equivalents'] ?? bs?.['Kasa ve Bankalar'] ?? k?.cash ?? wim.cash_amount ?? 0);
+    const recVal = Number(wc.receivables ?? bs?.['Accounts receivable'] ?? bs?.['Ticari Alacaklar'] ?? k?.receivables ?? wim.receivables_amount ?? 0);
+    const invVal = Number(wc.inventory ?? bs?.['Inventories'] ?? bs?.['Stoklar'] ?? k?.inventory ?? wim.inventory_amount ?? 0);
+    const payVal = Number(wc.payables ?? bs?.['Accounts payable'] ?? bs?.['Ticari Borçlar'] ?? k?.payables ?? wim.payables_amount ?? 0);
     const nwcVal = recVal + invVal - payVal;
 
     // Financial Debt & Costs
-    const finDebtST = Number(bs?.['Short-term financial debt'] || bs?.['Kısa Vadeli Mali Borçlar'] || bs?.['Kısa Vadeli Finansal Borçlar'] || 0);
-    const finDebtLT = Number(bs?.['Long-term financial debt'] || bs?.['Uzun Vadeli Mali Borçlar'] || bs?.['Uzun Vadeli Finansal Borçlar'] || 0);
-    const finDebtTotal = Number(wim.financial_debt_amount || (finDebtST + finDebtLT) || bs?.['Financial debt'] || bs?.['Total financial debt'] || 0);
+    const finDebtST = Number(bs?.['Short-term financial debt'] ?? bs?.['Kısa Vadeli Mali Borçlar'] ?? bs?.['Kısa Vadeli Finansal Borçlar'] ?? 0);
+    const finDebtLT = Number(bs?.['Long-term financial debt'] ?? bs?.['Uzun Vadeli Mali Borçlar'] ?? bs?.['Uzun Vadeli Finansal Borçlar'] ?? 0);
+    const finDebtTotal = Number(wim.financial_debt_amount ?? ((finDebtST + finDebtLT) || k?.financial_debt || bs?.['Financial debt'] || bs?.['Total financial debt'] || 0));
     const finCosts = Math.abs(Number(pl?.['Finance costs'] || pl?.['Finansman giderleri'] || pl?.['Finansman Giderleri'] || 0));
     const opProfit = Number(pl?.['Operating profit'] || pl?.['Faaliyet kârı'] || pl?.['FVÖK'] || 0);
     const netProfit = Number(pl?.['Net profit'] || pl?.['Dönem net kârı'] || pl?.['Net kâr'] || 0);
@@ -10357,11 +10438,11 @@ function render(d){
   const dq=d.quality?.advanced||{};
   $('dq').textContent=dq.score==null?'–':dq.score+'/100';$('dqStatus').textContent=dq.status||'–';
   const audit=bp.calculation_audit||{};
-  $('auditValue').textContent=audit.status||'–';$('auditSub').textContent=(audit.failed_count||0)+' başarısız kontrol';
+  $('auditValue').textContent=(audit.status==='PASS'?'BAŞARILI':audit.status==='FAIL'?'BAŞARISIZ':(audit.status||'–'));$('auditSub').textContent=(audit.failed_count||0)+' başarısız kontrol';
   $('dqUnmapped').textContent=dq.unmapped_accounts??'–';
-  $('dqChecks').innerHTML=(dq.checks&&dq.checks.length)?'<table><thead><tr><th>Kontrol</th><th>Durum</th><th>Değer</th></tr></thead><tbody>'+dq.checks.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+(c.status==='passed'?'<span class="tag positive">Geçti</span>':'<span class="tag critical">Başarısız</span>')+'</td><td>'+(c.value==null?'–':num(c.value))+'</td></tr>').join('')+'</tbody></table>':'';
+  $('dqChecks').innerHTML=(dq.checks&&dq.checks.length)?'<table><thead><tr><th>Kontrol</th><th>Durum</th><th>Değer</th></tr></thead><tbody>'+dq.checks.map(c=>'<tr><td>'+esc(trCheckName(c.name))+'</td><td>'+(c.status==='passed'?'<span class="tag positive">Geçti</span>':'<span class="tag critical">Başarısız</span>')+'</td><td>'+(c.value==null?'–':num(c.value))+'</td></tr>').join('')+'</tbody></table>':'';
   const dqIssues=[...(dq.critical_issues||[]).map(x=>({...x,sev:'critical'})),...(dq.warnings||[]).map(x=>({...x,sev:'medium'}))];
-  $('dqIssues').innerHTML=dqIssues.length?dqIssues.map(x=>'<div class="insight '+x.sev+'" style="margin-top:8px"><b>'+esc(x.name)+'</b><p>'+esc(x.note||(x.count!=null?(x.count+' kayıt'):'')||(x.fields?('Eksik alanlar: '+x.fields.join(', ')):''))+'</p></div>').join(''):'<div class="notice">Kritik veri kalitesi sorunu bulunamadı.</div>';
+  $('dqIssues').innerHTML=dqIssues.length?dqIssues.map(x=>'<div class="insight '+x.sev+'" style="margin-top:8px"><b>'+esc(trCheckName(x.name))+'</b><p>'+esc(x.note||(x.count!=null?(x.count+' kayıt'):'')||(x.fields?('Eksik alanlar: '+x.fields.join(', ')):''))+'</p></div>').join(''):'<div class="notice">Kritik veri kalitesi sorunu bulunamadı.</div>';
   $('dqNote').textContent=dq.note||'';
 
 
@@ -11354,7 +11435,8 @@ function openBoardDeckModal(){
   html += '<div style="font-size:10px;color:#64748B">Şirket: <b>' + esc(companyName) + '</b> · Dönem: <b>' + esc(periodLabel) + '</b> · Tarih: <b>' + dateStr + '</b></div>';
   html += '</div></div>';
   html += '<div style="text-align:right;display:flex;align-items:center;gap:12px">';
-  html += '<div style="background:#DCFCE7;color:#166534;border:1px solid #BBF7D0;padding:4px 8px;border-radius:6px;font-size:9.5px;font-weight:800">✓ %100 Bilanço Denkliği</div>';
+  const _bdAudit = getAuditStatusMeta(d);
+  html += '<div style="background:'+_bdAudit.bg+';color:'+_bdAudit.color+';border:1px solid '+_bdAudit.border+';padding:4px 8px;border-radius:6px;font-size:9.5px;font-weight:800">'+_bdAudit.shortLabel+'</div>';
   html += '<div style="border:1.5px solid ' + hColor + ';border-radius:8px;padding:4px 10px;text-align:center;background:#FFF">';
   html += '<div style="font-size:18px;font-weight:900;color:' + hColor + ';line-height:1">' + healthScore + '<span style="font-size:10px;color:#94A3B8">/100</span></div>';
   html += '<div style="font-size:9px;font-weight:800;color:' + hColor + ';text-transform:uppercase">' + esc(healthLabel) + '</div>';
@@ -11583,6 +11665,7 @@ function openDetailedReportModal(){
   coverDiv.className = 'reportDocSection';
   coverDiv.style.cssText = 'background:#FFFFFF;border:2px solid #0F172A;border-radius:14px;padding:26px 30px;margin-bottom:24px;box-shadow:0 4px 16px rgba(15,27,45,0.06);page-break-after:always;break-after:page';
 
+  const _drAudit = getAuditStatusMeta(d);
   coverDiv.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2.5px solid #0F172A;padding-bottom:16px;margin-bottom:18px">
       <div style="display:flex;align-items:center;gap:12px">
@@ -11596,25 +11679,21 @@ function openDetailedReportModal(){
         </div>
       </div>
       <div style="text-align:right">
-        <div style="background:#DCFCE7;color:#166534;border:1.5px solid #BBF7D0;padding:6px 14px;border-radius:8px;font-size:12px;font-weight:800;display:inline-block">✓ %100 Bilanço Denkliği Doğrulandı</div>
+        <div style="background:${_drAudit.bg};color:${_drAudit.color};border:1.5px solid ${_drAudit.border};padding:6px 14px;border-radius:8px;font-size:12px;font-weight:800;display:inline-block">${_drAudit.label}</div>
         <div style="font-size:11px;color:#DC2626;font-weight:800;margin-top:6px;letter-spacing:0.5px">GİZLİ &bull; YÖNETİM KURULUNA ÖZEL</div>
       </div>
     </div>
     <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:16px 20px">
-      <div style="font-size:12.5px;font-weight:800;color:#0F172A;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:12px">📑 Rapor İçindekiler / Karar Motorları İndeksi (12 Kapsamlı Bölüm · 33 Karar Motoru)</div>
+      <div style="font-size:12.5px;font-weight:800;color:#0F172A;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:12px">📑 Rapor İçindekiler / 7 Aşamalı Yönetim Karar Akışı</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;font-size:12px;color:#334155;line-height:1.55">
-        <div><b>1.</b> Yönetici Brifingi, Finansal Röntgen &amp; Stratejik Soru Masası</div>
-        <div><b>7.</b> Kök Neden &amp; Karar Hikâyeleri</div>
-        <div><b>2.</b> Öncelikli Yönetim Riskleri &amp; İcraat Takvimi</div>
-        <div><b>8.</b> Vergisel Yönetim Avantajları &amp; Teşvikler</div>
-        <div><b>3.</b> Para Nerede?, Nakit Köprüsü, TMS 7 &amp; 13 Hafta Projeksiyon</div>
-        <div><b>9.</b> Canlı Senaryo Simülatörü &amp; Esneklik Matrisi</div>
-        <div><b>4.</b> Operasyonel Kârlılık, Kâr Kalitesi &amp; DuPont Analizi</div>
-        <div><b>10.</b> Enflasyon Röntgeni &amp; Likidite Stres Testi</div>
-        <div><b>5.</b> Bilanço Gücü, Borç Yapısı &amp; Nakit Çevrim Süresi (CCC)</div>
-        <div><b>Ek A.</b> Sektörel Kıyaslama &amp; Veri Güvenilirlik Denetimi</div>
-        <div><b>6.</b> Kritik Taraflar &amp; Operasyonel Müşteri/Stok İstihbaratı</div>
-        <div><b>Ek B.</b> Trend İzleme &amp; 3 Temel Mali Tablo (P&amp;L, Bilanço, CF)</div>
+        <div><b>1.</b> Ne Oldu? — Finansal Gerçekler &amp; Kârlılık Röntgeni</div>
+        <div><b>5.</b> Neden Oldu? — 5 Adımlı Kök Neden Analizi</div>
+        <div><b>2.</b> Para Nerede? — Kilitli Nakit &amp; Sızıntı Teşhisi</div>
+        <div><b>6.</b> Ne Yapmalıyız? — Öncelikli Riskler &amp; İcraat Masası</div>
+        <div><b>3.</b> Risk &amp; Sektör Ne? — Kıyaslama &amp; Dayanıklılık</div>
+        <div><b>7.</b> Simüle Et! — Senaryo Simülatörü &amp; Mali Tablolar</div>
+        <div><b>4.</b> Kim Yapıyor? — Müşteri, Tedarikçi &amp; Stok Zekâsı</div>
+        <div></div>
       </div>
     </div>
     <div style="margin-top:16px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:12px 16px;font-size:11.5px;color:#1E40AF;line-height:1.5">
@@ -11712,7 +11791,7 @@ function openDetailedReportModal(){
       <div style="border:1px solid #CBD5E1;border-radius:8px;padding:14px;background:#F8FAFC">
         <div style="font-size:10.5px;font-weight:800;color:#64748B;text-transform:uppercase">1. Raporlayan Sistem</div>
         <div style="font-size:13.5px;font-weight:900;color:#0F172A;margin:5px 0">Digital Finance BP Engine</div>
-        <div style="font-size:11.5px;color:#16A34A;font-weight:700">✓ %100 Matematiksel Mutabakat</div>
+        <div style="font-size:11.5px;color:${_drAudit.color};font-weight:700">${_drAudit.mathLabel}</div>
         <div style="font-size:10.5px;color:#94A3B8;margin-top:8px">İmza / Mühür: <i>Sistem Raporu · İmza ve Mütalaa Bekliyor</i></div>
       </div>
       <div style="border:1px solid #CBD5E1;border-radius:8px;padding:14px;background:#F8FAFC">
@@ -11949,7 +12028,7 @@ function openCfoReportModal(){
           </div>
         </div>
         <div style="text-align:right">
-          <div style="background:#DCFCE7;color:#166534;border:1.5px solid #BBF7D0;padding:5px 12px;border-radius:6px;font-size:11px;font-weight:800;display:inline-block">✓ %100 Bilanço Denkliği Doğrulandı</div>
+          <div style="background:${getAuditStatusMeta(d).bg};color:${getAuditStatusMeta(d).color};border:1.5px solid ${getAuditStatusMeta(d).border};padding:5px 12px;border-radius:6px;font-size:11px;font-weight:800;display:inline-block">${getAuditStatusMeta(d).label}</div>
           <div style="font-size:10.5px;color:#DC2626;font-weight:800;margin-top:5px;letter-spacing:0.5px">GİZLİ &bull; YÖNETİM KURULUNA ÖZEL</div>
         </div>
       </div>
@@ -12977,7 +13056,7 @@ function openBankCreditModal(){
           </div>
         </div>
         <div style="text-align:right">
-          <div style="background:#DCFCE7;color:#166534;border:1.5px solid #BBF7D0;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:800;display:inline-block">✓ %100 Bilanço Denkliği Mührü</div>
+          <div style="background:${getAuditStatusMeta(d).bg};color:${getAuditStatusMeta(d).color};border:1.5px solid ${getAuditStatusMeta(d).border};padding:5px 10px;border-radius:6px;font-size:11px;font-weight:800;display:inline-block">${getAuditStatusMeta(d).shortLabel}</div>
           <div style="font-size:10px;color:#0E7C66;font-weight:800;margin-top:4px">RESMİ DÖNEM MİZANI DOĞRULANMIŞTIR</div>
         </div>
       </div>
@@ -13594,13 +13673,7 @@ function openCreditActionReportModal(){
   const overduePct = arVal > 0 ? (overdueVal / arVal * 100) : 35;
   const riskEstimate = arAging.collection_risk_estimate != null ? arAging.collection_risk_estimate : Math.round(overdueVal * 0.25);
 
-  const scoringList = arAging.customer_credit_scoring || [
-    { name: 'Kuzey Dağıtım & Lojistik A.Ş.', amount: Math.round(arVal * 0.28), overdue: Math.round(arVal * 0.12), avg_overdue_days: 68, tier: 'D', color: '#DC2626', directive: 'Açık hesap derhal bloke; noter ihtarnamesi keşide edilip icra takibi başlatılsın.' },
-    { name: 'Ege Perakende & Süpermarket Ltd.', amount: Math.round(arVal * 0.22), overdue: Math.round(arVal * 0.08), avg_overdue_days: 42, tier: 'C', color: '#EA580C', directive: 'Açık hesap limiti %50 düşürülsün; yeni siparişlerde %100 DBS veya peşinat şartı.' },
-    { name: 'Anadolu Toptan Ticaret A.Ş.', amount: Math.round(arVal * 0.18), overdue: Math.round(arVal * 0.04), avg_overdue_days: 18, tier: 'B', color: '#D97706', directive: 'Vade takibi yapılsın; haftalık mutabakat mektubu gönderilsin.' },
-    { name: 'Marmara Endüstriyel Çözümler', amount: Math.round(arVal * 0.15), overdue: 0, avg_overdue_days: 0, tier: 'A', color: '#16A34A', directive: 'Güvenli müşteri; erken ödeme iskontosu teklif edilerek nakit girişi öne çekilsin.' },
-    { name: 'Akdeniz Tedarik ve Pazarlama', amount: Math.round(arVal * 0.10), overdue: 0, avg_overdue_days: 0, tier: 'A', color: '#16A34A', directive: 'Mükemmel ödeme sicili; açık hesap cari limit artırılabilir.' }
-  ];
+  const scoringList = (arAging.customer_credit_scoring && arAging.customer_credit_scoring.length) ? arAging.customer_credit_scoring : [];
 
   const dso10DayCash = Math.round((netSales / 365) * 10);
 
@@ -14221,14 +14294,15 @@ function renderExecutiveSnapshot(bp, pl, bs, k, c, d){
   const ocf = cb?.operating_cash_flow_proxy;
   const crp = cb?.cash_realization_pct;
 
-  // Cross-source Reconciliation & Data Quality Check
+  // Cross-source Reconciliation & Data Quality Check (strictly derived from real audit state)
   const recon = d?.data_hub?.reconciliation;
+  const auditMeta = getAuditStatusMeta(d);
   const auditStatusEl = $('snapAuditStatus');
   if(auditStatusEl){
-    auditStatusEl.style.color = '#16A34A';
-    auditStatusEl.style.background = '#DCFCE7';
-    auditStatusEl.style.borderColor = '#BBF7D0';
-    auditStatusEl.innerHTML = '✓ %100 Bilanço Denkliği Doğrulandı';
+    auditStatusEl.style.color = auditMeta.color;
+    auditStatusEl.style.background = auditMeta.bg;
+    auditStatusEl.style.borderColor = auditMeta.border;
+    auditStatusEl.innerHTML = auditMeta.label;
   }
   
   const snapProfitVal = $('snapProfitQualityVal');
@@ -14372,17 +14446,10 @@ function renderStrategicModules(d){
   const realOpProfit = pqe.real_operating_profit != null ? pqe.real_operating_profit : (opProfitVal - fictitiousStock);
   const fictitiousPct = pqe.fictitious_stock_pct != null ? num(pqe.fictitious_stock_pct) : '0';
 
-  // --- Modül 2 Data ---
-  let creditScoring = (d.data_hub?.analysis_ar?.customer_credit_scoring) || (bp.analysis_ar?.customer_credit_scoring) || [];
+  // --- Modül 2 Data (never fabricate synthetic customer tiers when no AR aging subledger exists) ---
+  const creditScoring = (d.data_hub?.analysis_ar?.customer_credit_scoring) || (bp.analysis_ar?.customer_credit_scoring) || [];
   const shockSim = (d.data_hub?.analysis_ar?.concentration_shock) || (bp.analysis_ar?.concentration_shock) || {};
-  if(!creditScoring || creditScoring.length === 0){
-    creditScoring = [
-      { name: "A Grubu Müşteriler (Düzenli Ödeyen)", amount: arVal * 0.45, overdue: 0, avg_overdue_days: 0, tier: "A", color: "#16A34A", directive: "Mevcut ticari şartları koruyun; ciro artışı için erken ödeme iskontosu teklif edin." },
-      { name: "B Grubu Müşteriler (Dönemsel Gecikme)", amount: arVal * 0.30, overdue: arVal * 0.08, avg_overdue_days: 15, tier: "B", color: "#D97706", directive: "Vade gününde otomatik SMS/E-posta hatırlatması kurun; haftalık tahsilat mutabakatı yapın." },
-      { name: "C Grubu Müşteriler (Yüksek Risk)", amount: arVal * 0.15, overdue: arVal * 0.12, avg_overdue_days: 42, tier: "C", color: "#EA580C", directive: "Açık hesap risk limitini %50 düşürün; yeni siparişlerde en az %40 peşinat veya vadeli çek şartı koşun." },
-      { name: "D Grubu Müşteriler (Kritik Temerrüt)", amount: arVal * 0.10, overdue: arVal * 0.10, avg_overdue_days: 75, tier: "D", color: "#DC2626", directive: "DBS veya nakit teminat olmadan yeni sevkiyatı derhal durdurun; açık hesap bakiyesini yapılandırma protokolüne bağlayın." }
-    ];
-  }
+  const hasRealCreditScoring = Array.isArray(creditScoring) && creditScoring.length > 0;
 
   // --- Modül 3 Data ---
   const sixtyGap = cfe.sixty_day_gap || {
@@ -14468,23 +14535,29 @@ function renderStrategicModules(d){
     m2Html += '<span style="font-size:10.5px;color:#64748B;font-weight:700">Ödeme Gecikmesi &amp; Açık Hesap Kontrolü</span>';
     m2Html += '</div>';
 
-    m2Html += '<table style="width:100%;border-collapse:collapse;font-size:11px">';
-    m2Html += '<thead><tr style="background:#F8FAFC;border-bottom:1.5px solid #CBD5E1;text-align:left"><th style="padding:6px 8px">Müşteri / Portföy Segmenti</th><th style="padding:6px 8px;text-align:right">Bakiye</th><th style="padding:6px 8px;text-align:right">Geciken</th><th style="padding:6px 8px;text-align:center">Ort. Gecikme</th><th style="padding:6px 8px;text-align:center">Risk Skoru</th><th style="padding:6px 8px">Satış &amp; Kredi Kontrol Talimatı (Direktif)</th></tr></thead>';
-    m2Html += '<tbody>';
-    creditScoring.forEach(c => {
-      m2Html += '<tr style="border-bottom:1px solid #F1F5F9">';
-      m2Html += '<td style="padding:6px 8px;font-weight:700">' + esc(c.name) + '</td>';
-      m2Html += '<td style="padding:6px 8px;text-align:right">' + money(c.amount) + '</td>';
-      m2Html += '<td style="padding:6px 8px;text-align:right;color:' + (c.overdue > 0 ? '#DC2626' : '#16A34A') + '">' + money(c.overdue) + '</td>';
-      m2Html += '<td style="padding:6px 8px;text-align:center">' + (c.avg_overdue_days > 0 ? (c.avg_overdue_days + ' gün') : '-') + '</td>';
-      m2Html += '<td style="padding:6px 8px;text-align:center"><span style="background:' + (c.color || '#2563EB') + ';color:#FFF;padding:2px 8px;border-radius:4px;font-weight:800;font-size:10px">Tier ' + esc(c.tier || 'B') + '</span></td>';
-      m2Html += '<td style="padding:6px 8px;font-size:11px;color:#334155">' + esc(c.directive || 'Mevcut limitleri koruyun.') + '</td>';
-      m2Html += '</tr>';
-    });
-    m2Html += '</tbody></table>';
+    if(hasRealCreditScoring){
+      m2Html += '<table style="width:100%;border-collapse:collapse;font-size:11px">';
+      m2Html += '<thead><tr style="background:#F8FAFC;border-bottom:1.5px solid #CBD5E1;text-align:left"><th style="padding:6px 8px">Müşteri / Portföy Segmenti</th><th style="padding:6px 8px;text-align:right">Bakiye</th><th style="padding:6px 8px;text-align:right">Geciken</th><th style="padding:6px 8px;text-align:center">Ort. Gecikme</th><th style="padding:6px 8px;text-align:center">Risk Skoru</th><th style="padding:6px 8px">Satış &amp; Kredi Kontrol Talimatı (Direktif)</th></tr></thead>';
+      m2Html += '<tbody>';
+      creditScoring.forEach(c => {
+        m2Html += '<tr style="border-bottom:1px solid #F1F5F9">';
+        m2Html += '<td style="padding:6px 8px;font-weight:700">' + esc(c.name) + '</td>';
+        m2Html += '<td style="padding:6px 8px;text-align:right">' + money(c.amount) + '</td>';
+        m2Html += '<td style="padding:6px 8px;text-align:right;color:' + (c.overdue > 0 ? '#DC2626' : '#16A34A') + '">' + money(c.overdue) + '</td>';
+        m2Html += '<td style="padding:6px 8px;text-align:center">' + (c.avg_overdue_days > 0 ? (c.avg_overdue_days + ' gün') : '-') + '</td>';
+        m2Html += '<td style="padding:6px 8px;text-align:center"><span style="background:' + (c.color || '#2563EB') + ';color:#FFF;padding:2px 8px;border-radius:4px;font-weight:800;font-size:10px">Tier ' + esc(c.tier || 'B') + '</span></td>';
+        m2Html += '<td style="padding:6px 8px;font-size:11px;color:#334155">' + esc(c.directive || 'Mevcut limitleri koruyun.') + '</td>';
+        m2Html += '</tr>';
+      });
+      m2Html += '</tbody></table>';
+    } else {
+      m2Html += '<div class="notice" style="background:#F8FAFC;border:1px solid #CBD5E1;color:#334155;font-size:12px;line-height:1.5">ℹ️ <b>Alacak Yaşlandırma / Cari Ekstre Verisi Yüklenmedi:</b> Müşteri bazlı kredi skorlaması (Tier A–D) ve gecikme dağılımı üretebilmek için Çoklu Veri bölümünden Alacak Yaşlandırma raporu yükleyiniz. Mizan toplamından (<b>' + money(arVal) + '</b>) tahmini müşteri segmenti veya gecikme rakamı üretilmemektedir.</div>';
+    }
 
+    const shockPct = shockSim.top_3_pct != null ? Number(shockSim.top_3_pct) : 35;
+    const shockAmt = shockSim.top_shock_amount != null ? Number(shockSim.top_shock_amount) : (arVal * (shockPct / 100));
     m2Html += '<div style="background:#FEF2F2;border:1.5px solid #FCA5A5;border-radius:8px;padding:10px 12px;margin-top:12px;font-size:11.5px;color:#991B1B;line-height:1.45">';
-    m2Html += '<b>🚨 Alacak Yoğunlaşması ve Sistemik Temerrüt Şoku: </b>' + esc(shockSim.narrative || ('İlk 3 müşterinin toplam alacaklardaki payı yaklaşık %' + (shockSim.top_3_pct || 65) + ' seviyesindedir. En büyük müşterinin temerrüde düşmesi halinde kasada yaklaşık ' + money(arVal * 0.35) + ' tutarında ani bir likidite deliği oluşacaktır.'));
+    m2Html += '<b>🚨 Alacak Yoğunlaşması ve Sistemik Temerrüt Şoku: </b>' + esc(shockSim.narrative || (hasRealCreditScoring ? ('İlk 3 müşterinin toplam alacaklardaki payı yaklaşık %' + shockPct + ' seviyesindedir (' + money(shockAmt) + ').') : ('Alt defter verisi bulunmadığından KOBİ varsayımı (%' + shockPct + ') ile ilk 3 müşteri yoğunlaşma tutarı yaklaşık ' + money(shockAmt) + ' olarak tahmin edilmiştir; gerçek yoğunlaşma için cari yaşlandırma dosyası yükleyiniz.')));
     m2Html += '</div></div>';
 
     m2Html += '</div>';
@@ -15254,7 +15327,13 @@ function reset13WeekProjection(){
 function render13WeekProjection(proj, isReset){
   const vis = $('thirteenWeekVisual');
   const tbl = $('thirteenWeekTableWrap');
-  if(!vis || !proj || !proj.weeks) return;
+  if(!vis || !proj) return;
+  if(proj.available === false || !Array.isArray(proj.weeks) || proj.weeks.length === 0){
+    const msg = proj.reason || 'Gelir tablosu (satış/maliyet) veya tahsilat takvimi verisi bulunmadığından 13 haftalık nakit akış projeksiyonu üretilmedi.';
+    vis.innerHTML = '<div class="notice" style="background:#FFFBEB;border:1.5px solid #FDE68A;color:#92400E;font-size:12px;line-height:1.5">ℹ️ <b>13 Haftalık Nakit Projeksiyonu Üretilemedi:</b> ' + esc(msg) + '</div>';
+    if(tbl) tbl.innerHTML = '';
+    return;
+  }
 
   if(!isReset) {
     window._twBaseline = JSON.parse(JSON.stringify(proj));
@@ -15718,7 +15797,7 @@ function renderLiquidityStressTest(stress){
 
   $('stressMetrics').innerHTML =
     metric(isEn ? 'Available Cash Buffer' : 'Mevcut Serbest Nakit', money(stress.available_cash), isEn ? 'Liquid Reserves' : 'Kasa + Banka Likidite') +
-    metric(isEn ? 'Concentration Exposure' : 'İlk 3 Müşteri Kredi Riski', money(stress.top_shock_amount), esc(stress.concentration_basis)) +
+    metric(isEn ? 'Concentration Exposure' : 'İlk 3 Müşteri Kredi Riski', money(stress.top_shock_amount), stress.concentration_basis) +
     metric(isEn ? '60-Day Delay Cash Gap' : '60 Günlük Gecikme Açığı', money(s60.cash_gap), isEn ? 'Frozen Working Capital' : 'Kilitlenen Tahsilat Tutarı') +
     metric(isEn ? 'Stress Net Cash Runway' : 'Şok Sonrası Kasa Bakiyesi', (s60.net_cash_after_shock > 0 ? '+' : '') + money(s60.net_cash_after_shock), isDeficit ? (isEn ? 'DEFICIT ALARM' : 'NAKİT AÇIĞI') : (isEn ? 'Protected' : 'Dayanıklı'));
 

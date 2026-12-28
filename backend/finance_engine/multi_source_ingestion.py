@@ -16,7 +16,8 @@ def _promote_header(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
     keywords=(
         'customer','musteri','müşteri','çiftçi','vendor','supplier','tedarik','invoice','fatura',
         'date','tarih','due','vade','sales','satış','satis','amount','tutar','quantity','miktar',
-        'sku','stok','product','ürün','urun','account','hesap','balance','bakiye','discount','iskonto',
+        'sku','stok','product','ürün','urun','account','hesap','kodu','adi','adı','ismi',
+        'balance','bakiye','kalan','b_bakiye','a_bakiye','discount','iskonto',
         'maliyet','cost','peşin','pesin','vadeli','ödeme','odenen','outstanding','borç','borc','alacak'
     )
     for i in range(min(len(raw),120)):
@@ -128,10 +129,27 @@ def _read_text_table(content: bytes, default_sep: str | None = None) -> pd.DataF
     bio = io.BytesIO(content)
     last_exc = None
     for enc in [chosen_enc] + [e for e in encodings if e != chosen_enc]:
+        try:
+            full_text = content.decode(enc)
+        except Exception as exc:
+            last_exc = exc
+            continue
         for sep in [best_delim] + [d for d in delimiters if d != best_delim]:
             try:
-                bio.seek(0)
-                raw = pd.read_csv(bio, header=None, encoding=enc, sep=sep, engine='python', on_bad_lines='skip')
+                sample_lines = [line for line in full_text.splitlines() if line.strip()][:50]
+                max_cols = max((line.count(sep) + 1 for line in sample_lines), default=0)
+                if max_cols < 2:
+                    continue
+                raw = pd.read_csv(
+                    io.StringIO(full_text),
+                    header=None,
+                    names=list(range(max_cols)),
+                    sep=sep,
+                    engine='python',
+                    dtype=str,
+                    keep_default_na=False,
+                    on_bad_lines='skip',
+                )
                 if raw is not None and not raw.empty and raw.shape[1] >= 2:
                     return raw
             except Exception as exc:

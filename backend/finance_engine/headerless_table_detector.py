@@ -10,8 +10,19 @@ def _digits(value: Any) -> str:
     if value is None or (isinstance(value, float) and pd.isna(value)):
         return ""
     s = str(value).strip()
-    if re.fullmatch(r"\d+(?:\.\d+)*", s):
+    if re.fullmatch(r"\d+(?:[.\-/ ]\d+)*", s):
         return re.sub(r"\D", "", s)
+    return ""
+
+
+def _hierarchy_code(value: Any) -> str:
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return ""
+    s = str(value).strip()
+    if re.fullmatch(r"\d+\.0+", s):
+        return s.split(".", 1)[0]
+    if re.fullmatch(r"\d+(?:[.\-/ ]\d+)*", s):
+        return ".".join(p for p in re.split(r"[.\-/ ]+", s) if p)
     return ""
 
 
@@ -42,7 +53,7 @@ def infer_headerless_financial_table(raw: pd.DataFrame) -> tuple[pd.DataFrame, d
             d = _digits(raw.iat[r, c])
             if d:
                 valid += 1
-                if len(d) == 3 and 100 <= int(d) <= 799:
+                if len(d) >= 3 and 100 <= int(d[:3]) <= 799:
                     hits += 1
         if hits >= 4:
             code_candidates.append((hits / max(1, valid), hits, c))
@@ -54,7 +65,7 @@ def infer_headerless_financial_table(raw: pd.DataFrame) -> tuple[pd.DataFrame, d
     data_rows: list[int] = []
     for r in range(nrows):
         d = _digits(raw.iat[r, code_col])
-        if len(d) == 3 and 100 <= int(d) <= 799:
+        if len(d) >= 3 and 100 <= int(d[:3]) <= 799:
             data_rows.append(r)
     if len(data_rows) < 4:
         return None
@@ -132,7 +143,7 @@ def infer_headerless_financial_table(raw: pd.DataFrame) -> tuple[pd.DataFrame, d
 
     out_rows: list[dict[str, Any]] = []
     for r in data_rows:
-        code = _digits(raw.iat[r, code_col])
+        code = _hierarchy_code(raw.iat[r, code_col])
         row: dict[str, Any] = {"account_code": code, "_source_row": r + 1}
         if name_col is not None:
             row["account_name"] = "" if pd.isna(raw.iat[r, name_col]) else str(raw.iat[r, name_col]).strip()
